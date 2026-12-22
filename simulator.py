@@ -1,7 +1,7 @@
 """Simulate two finance systems sending live events to Microsoft Fabric.
 
-Gen 1 (Denton):   legacy system. Flat records, short codes, text amounts, USD.
-Gen 2 (Edmonton): modern API. Nested JSON, ISO timestamps, CAD.
+Gen 1 (Office A):   legacy system. Flat records, short codes, text amounts, USD.
+Gen 2 (Office B): modern API. Nested JSON, ISO timestamps, CAD.
 
 The stream deliberately includes duplicates, late events, revisions and bad
 records, so the Fabric side has real integration problems to solve.
@@ -70,7 +70,7 @@ class Simulator:
         client = self.rng.randint(1, 25)
         return {
             "gen": gen,
-            "id": f"{'DEN' if gen == 1 else 'EDM'}-{self.run}-{self.sequence:06d}",
+            "id": f"{'OFA' if gen == 1 else 'OFB'}-{self.run}-{self.sequence:06d}",
             "revision": 1,
             "type": self.rng.choice(list(GEN1_TYPES)),
             "client": f"C{client:04d}",
@@ -124,8 +124,8 @@ def print_summary(stats):
         ("Raw events", "sent"),
         ("Rejected events", "rejected"),
         ("Duplicates removed", "duplicates"),
-        ("Denton transactions", "gen1_transactions"),
-        ("Edmonton transactions", "gen2_transactions"),
+        ("Office A transactions", "gen1_transactions"),
+        ("Office B transactions", "gen2_transactions"),
     ):
         print(f"  {label:<24}{stats[key]:>8}")
     print(f"  (also sent: {stats['revisions']} revisions, {stats['late']} late events)")

@@ -13,11 +13,11 @@ def parse(event):
     """Return (transaction id, revision, location), or None if rejected."""
     try:
         if event.get("SRC_SYS") == "GEN1":
-            key, revision, location = event["TXN_ID"], int(event["REV"]), "Denton"
+            key, revision, location = event["TXN_ID"], int(event["REV"]), "Office A"
             float(event["AMT"])
             datetime.strptime(event["TXN_DT"], "%m/%d/%Y %H:%M:%S")
         else:
-            key, revision, location = event["transactionId"], event["version"], "Edmonton"
+            key, revision, location = event["transactionId"], event["version"], "Office B"
             float(event["amount"]["value"])
             datetime.strptime(event["occurredAt"], "%Y-%m-%dT%H:%M:%SZ")
     except (TypeError, ValueError):
@@ -58,8 +58,8 @@ class SimulatorTests(unittest.TestCase):
                 self.assertEqual(len(events), stats["sent"])
                 self.assertEqual(parsed.count(None), stats["rejected"])
                 self.assertEqual(len(good) - len(set(good)), stats["duplicates"])
-                self.assertEqual(locations.count("Denton"), stats["gen1_transactions"])
-                self.assertEqual(locations.count("Edmonton"), stats["gen2_transactions"])
+                self.assertEqual(locations.count("Office A"), stats["gen1_transactions"])
+                self.assertEqual(locations.count("Office B"), stats["gen2_transactions"])
                 for key in ("duplicates", "rejected", "late", "revisions"):
                     self.assertGreater(stats[key], 0)
 

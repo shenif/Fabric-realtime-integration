@@ -39,7 +39,7 @@ Transactions
 
 // ALERT: returns a row for each office with no events for 5 minutes.
 // Starts from a fixed list so an office that has sent nothing still appears.
-datatable(location: string) ["Denton", "Edmonton"]
+datatable(location: string) ["Office A", "Office B"]
 | join kind=leftouter (
     Transactions
     | extend arrived = ingestion_time()

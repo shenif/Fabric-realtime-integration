@@ -3,9 +3,9 @@
 Two offices send finance events in different formats. This project combines them into one live view.
 
 ```
-Gen 1 Denton (flat, USD) ──┐
+Gen 1 Office A (flat, USD) ┐
                            ├─> Eventstream ─> Eventhouse ─> Real-Time Dashboard
-Gen 2 Edmonton (JSON, CAD) ┘        │         raw > clean > latest    │
+Gen 2 Office B (JSON, CAD) ┘        │         raw > clean > latest    │
                                     └─> Lakehouse (history)       Activator (alerts)
 ```
 
@@ -36,7 +36,7 @@ Button names in Fabric change from time to time, so yours may differ slightly.
 python simulator.py
 ```
 
-Open `events.jsonl` and compare a Denton event with an Edmonton one.
+Open `events.jsonl` and compare an Office A event with an Office B one.
 
 ### 2. Create the Eventhouse
 

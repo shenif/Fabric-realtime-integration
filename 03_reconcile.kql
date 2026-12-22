@@ -12,7 +12,7 @@ union
     (RawEvents | summarize Count = count() | extend Check = "1 Raw events"),
     (RejectedEvents | summarize Count = count() | extend Check = "2 Rejected events"),
     (Transactions | summarize Count = count() - unique_events | extend Check = "3 Duplicates removed"),
-    (LatestTransactions | summarize Count = countif(location == "Denton") | extend Check = "4 Denton transactions"),
-    (LatestTransactions | summarize Count = countif(location == "Edmonton") | extend Check = "5 Edmonton transactions")
+    (LatestTransactions | summarize Count = countif(location == "Office A") | extend Check = "4 Office A transactions"),
+    (LatestTransactions | summarize Count = countif(location == "Office B") | extend Check = "5 Office B transactions")
 | project Check, Count
 | order by Check asc

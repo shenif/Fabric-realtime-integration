@@ -26,7 +26,7 @@
     | extend d = tostring(payload.TXN_DT)
     | extend
         source_gen = case(is_gen1, "Gen 1", is_gen2, "Gen 2", "Unknown"),
-        location = case(is_gen1, "Denton", is_gen2, "Edmonton", "Unknown"),
+        location = case(is_gen1, "Office A", is_gen2, "Office B", "Unknown"),
         txn_id = iff(is_gen1, tostring(payload.TXN_ID), tostring(payload.transactionId)),
         revision = iff(is_gen1, tolong(tostring(payload.REV)), tolong(tostring(payload.version))),
         event_type = iff(is_gen1, case(tostring(payload.TXN_TYPE) == "INV", "invoice", tostring(payload.TXN_TYPE) == "PAY", "payment", tostring(payload.TXN_TYPE) == "TIM", "time_entry", "unknown"), tostring(payload.eventType)),
