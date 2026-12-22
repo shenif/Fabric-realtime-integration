@@ -1,0 +1,18 @@
+// Compare with the summary the simulator prints when it finishes.
+// Wait about a minute after the simulator stops. The tables add up across runs,
+// so for an exact match, start empty by running these one at a time:
+//   .clear table RawEvents data
+//   .clear table Transactions data
+//   .clear table RejectedEvents data
+//   .clear materialized-view LatestTransactions data
+// These permanently delete the data in the project's tables.
+
+let unique_events = toscalar(Transactions | distinct txn_id, revision | count);
+union
+    (RawEvents | summarize Count = count() | extend Check = "1 Raw events"),
+    (RejectedEvents | summarize Count = count() | extend Check = "2 Rejected events"),
+    (Transactions | summarize Count = count() - unique_events | extend Check = "3 Duplicates removed"),
+    (LatestTransactions | summarize Count = countif(location == "Denton") | extend Check = "4 Denton transactions"),
+    (LatestTransactions | summarize Count = countif(location == "Edmonton") | extend Check = "5 Edmonton transactions")
+| project Check, Count
+| order by Check asc

@@ -1,0 +1,64 @@
+// Run once in the KQL database, before connecting the Eventstream.
+// Select everything from ".execute" to the end, then Run.
+//
+// RawEvents -> Transactions -> LatestTransactions
+//          \-> RejectedEvents
+
+.execute database script with (ContinueOnErrors=false) <|
+//
+// 1. Raw: every event exactly as received, so data can be replayed
+.create-merge table RawEvents (payload: dynamic)
+//
+.create-or-alter table RawEvents ingestion json mapping "raw_json_map" '[{"column":"payload","Properties":{"path":"$"}}]'
+//
+// Load small batches about every 10 seconds instead of waiting minutes
+.alter table RawEvents policy ingestionbatching '{"MaximumBatchingTimeSpan":"00:00:10","MaximumNumberOfItems":500,"MaximumRawDataSizeMB":100}'
+//
+// 2. Clean tables: one shared shape for both offices
+.create-merge table Transactions (txn_id: string, revision: long, source_gen: string, location: string, event_type: string, client_id: string, matter_id: string, amount: decimal, currency: string, status: string, event_time: datetime)
+//
+.create-merge table RejectedEvents (source_gen: string, reason: string, payload: dynamic)
+//
+// 3. Translate both formats, and record why any event is unusable
+.create-or-alter function ParseEvents() {
+    RawEvents
+    | extend is_gen1 = tostring(payload.SRC_SYS) == "GEN1", is_gen2 = tostring(payload.sourceSystem) == "GEN2"
+    | extend d = tostring(payload.TXN_DT)
+    | extend
+        source_gen = case(is_gen1, "Gen 1", is_gen2, "Gen 2", "Unknown"),
+        location = case(is_gen1, "Denton", is_gen2, "Edmonton", "Unknown"),
+        txn_id = iff(is_gen1, tostring(payload.TXN_ID), tostring(payload.transactionId)),
+        revision = iff(is_gen1, tolong(tostring(payload.REV)), tolong(tostring(payload.version))),
+        event_type = iff(is_gen1, case(tostring(payload.TXN_TYPE) == "INV", "invoice", tostring(payload.TXN_TYPE) == "PAY", "payment", tostring(payload.TXN_TYPE) == "TIM", "time_entry", "unknown"), tostring(payload.eventType)),
+        client_id = iff(is_gen1, tostring(payload.CLIENT_NO), tostring(payload.client.id)),
+        matter_id = iff(is_gen1, tostring(payload.MATTER_NO), tostring(payload.matterId)),
+        amount = iff(is_gen1, todecimal(tostring(payload.AMT)), todecimal(tostring(payload.amount.value))),
+        currency = iff(is_gen1, tostring(payload.CURR), tostring(payload.amount.currency)),
+        status = iff(is_gen1, case(tostring(payload.STAT) == "A", "active", tostring(payload.STAT) == "P", "paid", tostring(payload.STAT) == "V", "void", "unknown"), tostring(payload.status)),
+        event_time = iff(is_gen1, todatetime(strcat(substring(d, 6, 4), "-", substring(d, 0, 2), "-", substring(d, 3, 2), "T", substring(d, 11, 8), "Z")), todatetime(tostring(payload.occurredAt)))
+    | extend reason = case(source_gen == "Unknown", "Unknown source", isempty(txn_id), "Missing transaction ID", isnull(revision), "Invalid revision", isnull(amount), "Invalid amount", isnull(event_time), "Invalid event time", "")
+}
+//
+.create-or-alter function GoodEvents() {
+    ParseEvents()
+    | where isempty(reason)
+    | project txn_id, revision, source_gen, location, event_type, client_id, matter_id, amount, currency, status, event_time
+}
+//
+.create-or-alter function BadEvents() {
+    ParseEvents()
+    | where isnotempty(reason)
+    | project source_gen, reason, payload
+}
+//
+// 4. Run those functions automatically whenever raw events arrive
+.alter table Transactions policy update @'[{"IsEnabled":true,"Source":"RawEvents","Query":"GoodEvents()","IsTransactional":false,"PropagateIngestionProperties":false}]'
+//
+.alter table RejectedEvents policy update @'[{"IsEnabled":true,"Source":"RawEvents","Query":"BadEvents()","IsTransactional":false,"PropagateIngestionProperties":false}]'
+//
+// 5. One row per transaction: removes duplicates and keeps the newest revision,
+//    even when events arrive late or out of order
+.create ifnotexists materialized-view LatestTransactions on table Transactions {
+    Transactions
+    | summarize arg_max(revision, *) by txn_id
+}

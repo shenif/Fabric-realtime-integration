@@ -1,0 +1,50 @@
+// One query per dashboard tile. They match the "Data Hub" wireframe.
+// Run them one at a time. Times are UTC.
+
+// TILE 1: Total and active transactions by office (table or multi stat)
+LatestTransactions
+| summarize Total = count(), Active = countif(status == "active") by location
+
+// TILE 2: Errors by office and reason (bar chart)
+RejectedEvents
+| summarize Errors = count() by source_gen, reason
+
+// TILE 3: Trend over the last hour (time chart)
+Transactions
+| where event_time > ago(1h)
+| summarize Transactions = dcount(txn_id) by bin(event_time, 1m), location
+
+// TILE 4: Latest records (table)
+LatestTransactions
+| top 20 by event_time desc
+| project event_time, location, txn_id, event_type, client_id, amount, currency, status
+
+// TILE 5: Gen 1 vs Gen 2 comparison (table)
+// Amounts stay in each office's own currency. Convert before adding them.
+LatestTransactions
+| summarize Total = count(), Active = countif(status == "active"), Paid = countif(status == "paid"), Void = countif(status == "void"), Amount = sum(amount) by source_gen, location, currency
+
+// TILE 6: Freshness, replaces "Synced 2h ago" (stat)
+Transactions
+| extend arrived = ingestion_time()
+| summarize SecondsSinceLastEvent = datetime_diff("second", now(), max(arrived)) by location
+
+// TILE 7: Delay from source to Fabric, last 15 minutes (table)
+// p95 includes the simulator's deliberate late events. p50 is the normal delay.
+Transactions
+| extend arrived = ingestion_time()
+| where arrived > ago(15m)
+| extend delay_seconds = datetime_diff("second", arrived, event_time)
+| summarize p50 = percentile(delay_seconds, 50), p95 = percentile(delay_seconds, 95) by location
+
+// ALERT: returns a row for each office with no events for 5 minutes.
+// Starts from a fixed list so an office that has sent nothing still appears.
+datatable(location: string) ["Denton", "Edmonton"]
+| join kind=leftouter (
+    Transactions
+    | extend arrived = ingestion_time()
+    | where arrived > ago(5m)
+    | summarize events = count() by location
+) on location
+| where isnull(events)
+| project location, problem = "No events for 5 minutes"
