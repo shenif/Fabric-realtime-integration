@@ -6,10 +6,24 @@ Two offices send finance events in different formats. This project combines them
 Gen 1 Office A (flat, USD) ┐
                            ├─> Eventstream ─> Eventhouse ─> Real-Time Dashboard
 Gen 2 Office B (JSON, CAD) ┘        │         raw > clean > latest    │
-                                    └─> Lakehouse (history)       Activator (alerts)
+                                    └─> Lakehouse (optional)      Activator (alerts)
 ```
 
-All data is simulated.
+This is a portfolio project. All data is simulated.
+
+## Results
+
+![Real-Time Dashboard in Microsoft Fabric](dashboard.png)
+
+In a five-minute test on a Fabric trial, every count in Fabric matched what the simulator sent:
+
+| Check | Sent | In Fabric |
+|---|---|---|
+| Raw events | 1,500 | 1,500 |
+| Rejected events | 40 | 40 |
+| Duplicates removed | 43 | 43 |
+| Office A transactions | 540 | 540 |
+| Office B transactions | 584 | 584 |
 
 ## Files
 
