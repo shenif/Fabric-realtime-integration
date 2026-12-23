@@ -9,10 +9,11 @@ LatestTransactions
 RejectedEvents
 | summarize Errors = count() by source_gen, reason
 
-// TILE 3: Trend over the last hour (time chart)
+// TILE 3: Transactions per minute, for the hour up to the newest event (time chart)
 Transactions
-| where event_time > ago(1h)
-| summarize Transactions = dcount(txn_id) by bin(event_time, 1m), location
+| where event_time > toscalar(Transactions | summarize max(event_time)) - 1h
+| summarize Count = dcount(txn_id) by bin(event_time, 1m), location
+| order by event_time asc
 
 // TILE 4: Latest records (table)
 LatestTransactions
@@ -22,7 +23,10 @@ LatestTransactions
 // TILE 5: Gen 1 vs Gen 2 comparison (table)
 // Amounts stay in each office's own currency. Convert before adding them.
 LatestTransactions
-| summarize Total = count(), Active = countif(status == "active"), Paid = countif(status == "paid"), Void = countif(status == "void"), Amount = sum(amount) by source_gen, location, currency
+| summarize Total = count(), Active = countif(status == "active"), Paid = countif(status == "paid"), Void = countif(status == "void"), Amount = round(todouble(sum(amount)), 2) by source_gen, location, currency
+| order by source_gen asc
+
+// Tiles 6 and 7 are optional. They are most useful while events are arriving.
 
 // TILE 6: Freshness, replaces "Synced 2h ago" (stat)
 Transactions

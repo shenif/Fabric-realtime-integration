@@ -12,9 +12,11 @@ records, so the Fabric side has real integration problems to solve.
 All data is made up.
 """
 import argparse
+import getpass
 import json
 import os
 import random
+import sys
 import time
 from collections import Counter
 from datetime import datetime, timedelta, timezone
@@ -145,10 +147,50 @@ def send_batch(producer, make_event, events):
     producer.send_batch(batch)
 
 
+def is_connection_string(text):
+    return text.startswith("Endpoint=") and "EntityPath=" in text
+
+
+def read_clipboard():
+    try:
+        import tkinter
+        window = tkinter.Tk()
+    except Exception:  # no clipboard support here
+        return ""
+    try:
+        window.withdraw()
+        return window.clipboard_get()
+    except tkinter.TclError:  # the clipboard is empty or isn't text
+        return ""
+    finally:
+        window.destroy()
+
+
+def get_connection():
+    """Use the environment variable, or what the user copied. Never print it."""
+    connection = os.environ.get(CONNECTION_VARIABLE, "").strip()
+    if connection or not sys.stdin.isatty():
+        if is_connection_string(connection):
+            return connection
+        raise SystemExit(f"{CONNECTION_VARIABLE} isn't an Eventstream connection string (see README, step 4).")
+
+    print("In Fabric, copy 'Connection string-primary key'.")
+    while True:
+        # Pasting here works too. Otherwise the copied text is used.
+        typed = getpass.getpass("Then click here and press Enter (no need to paste): ").strip()
+        copied = read_clipboard().strip()
+        for text in (typed, copied):
+            if is_connection_string(text):
+                print("Connection string found.")
+                return text
+        if not copied:
+            print("Nothing is copied yet. Try again, or press Ctrl+C to stop.")
+        else:
+            print("What you copied isn't the connection string. Try again, or press Ctrl+C to stop.")
+
+
 def stream_to_fabric(simulator, rate, duration):
-    connection = os.environ.get(CONNECTION_VARIABLE)
-    if not connection:
-        raise SystemExit(f"Set {CONNECTION_VARIABLE} first (see README, step 4).")
+    connection = get_connection()
     try:
         from azure.eventhub import EventData, EventHubProducerClient
     except ImportError:

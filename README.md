@@ -61,12 +61,10 @@ python -m pip install azure-eventhub
 ```
 
 ```powershell
-$env:FABRIC_EVENTSTREAM_CONNECTION = Read-Host "Paste the connection string"
-```
-
-```powershell
 python simulator.py --send --duration 300
 ```
+
+Press Enter when it asks, and the simulator reads the connection string you copied without showing it. To skip the question, set the `FABRIC_EVENTSTREAM_CONNECTION` environment variable instead.
 
 ### 5. Check the results
 
